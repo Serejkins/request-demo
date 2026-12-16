@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+<title>Request · Static Maps URL Builder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14363e;color:#14363e;font:16px/1.45 system-ui,sans-serif;padding:40px 20px}
+main{max-width:920px;margin:auto;padding:clamp(20px,4vw,40px);border-radius:24px;background:#fcfbf7}
+.eyebrow{color:#155f54;font:700 .82rem ui-monospace,monospace;letter-spacing:.12em}h1{font-size:clamp(2rem,5vw,3.5rem);letter-spacing:-.055em;line-height:1.03;margin:.25em 0}
+p{margin:.55rem 0 1rem}.workspace{display:grid;grid-template-columns:1fr 1.7fr;gap:24px;margin:24px 0}
+.controls{display:grid;align-content:start;gap:8px}label{font-weight:650;margin-top:5px}small{font-weight:400;color:#365b59}
+input,select,textarea,button{font:inherit;border:1px solid #8ba6a4;border-radius:8px;padding:10px 12px;width:100%;color:#14363e;background:#fff}
+[aria-invalid=true]{border-color:#a82b20}button{background:#116456;color:white;font-weight:700;border:0;width:auto;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #b74419;outline-offset:2px}
+figure{margin:0;background:#e0efec;color:#345c60;border-radius:16px;padding:18px 12px;text-align:center}
+figure.dark{background:#14363e;color:#b6d8d9}svg{display:block;width:100%;height:auto}svg text{fill:currentColor;font:11px monospace}figcaption{font:13px ui-monospace,monospace}
+textarea{resize:vertical;font:13px/1.5 ui-monospace,monospace;margin:8px 0}.foot{min-height:46px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}#status{color:#345c60;margin:0}#help{color:#a82b20;min-height:1.5em}
+@media(max-width:670px){body{padding:12px}.workspace{grid-template-columns:1fr;gap:16px}main{border-radius:16px}}
+</style></head>
+<body><main>
+<div class="eyebrow">REQUEST / YANDEX STATIC MAPS</div>
+<h1>Choose a map center</h1>
+<p>Try the desktop utility’s URL-building flow in your browser. This demo never makes a map request or accepts an API key.</p>
+<section class="workspace" aria-label="Coordinates and schematic">
+<div class="controls">
+<label for="lat">Latitude <small>−90 to 90</small></label><input id="lat" value="44.8176" inputmode="decimal" maxlength="32" aria-describedby="help" spellcheck="false">
+<label for="lon">Longitude <small>−180 to 180</small></label><input id="lon" value="20.4633" inputmode="decimal" maxlength="32" aria-describedby="help" spellcheck="false">
+<label for="theme">Map theme</label><select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+<div id="help" aria-live="polite"></div>
+</div>
+<figure id="figure">
+<div class="eyebrow" style="color:inherit">OFFLINE / COORDINATE GRID</div>
+<svg viewBox="0 0 440 245" aria-hidden="true"><defs><pattern id="grid" x="40" y="30" width="30" height="15" patternUnits="userSpaceOnUse"><path d="M30 0H0V15" fill="none" stroke="currentColor" stroke-width=".6"/></pattern></defs>
+<rect x="40" y="30" width="360" height="180" fill="url(#grid)" stroke="currentColor" stroke-width=".7"/>
+<path d="M220 30V210M40 120H400" fill="none" stroke="currentColor"/>
+<text x="220" y="23" text-anchor="middle">90N</text><text x="220" y="226" text-anchor="middle">90S</text><text x="5" y="124">180W</text><text x="406" y="124">180E</text>
+<g id="marker"><path id="cross" stroke="#df6032" stroke-width="1.5"/><circle id="point" r="7" fill="#df6032" stroke="#fff" stroke-width="2"/></g></svg>
+<figcaption><span id="position"></span><br>Schematic only · not map tiles</figcaption>
+</figure></section>
+<label for="result">Example URL <small>600 × 400 px · Zoom 10 · Dummy key</small></label><textarea id="result" rows="2" readonly spellcheck="false"></textarea>
+<div class="foot"><button type="button" id="copy">Copy example URL</button><p id="status" aria-live="polite"></p></div>
+</main>
+<script>
+'use strict';
+function coordinate(value, limit) {
+  const clean = value.trim().replace(',', '.');
+  return /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(clean) && Math.abs(Number(clean)) <= limit ? clean.replace(/^\+/, '') : null;
+}
+function exampleUrl(lat, lon, theme) {
+  return 'https://static-maps.yandex.ru/v1?ll='+lon+','+lat+'&z=10&size=600,400&theme='+theme+'&apikey=DEMO_ONLY';
+}
+const get = id => document.getElementById(id);
+function refresh() {
+  const lat = coordinate(get('lat').value, 90), lon = coordinate(get('lon').value,180), theme = get('theme').value;
+  const valid = lat !== null && lon !== null;
+  get('lat').setAttribute('aria-invalid',lat === null);
+  get('lon').setAttribute('aria-invalid',lon === null);
+  const error = lat === null ? 'Enter latitude between −90 and 90.' : lon === null ? 'Enter longitude between −180 and 180.' : '';
+  if (get('help').textContent !== error) get('help').textContent = error;
+  get('status').textContent = '';
+  get('figure').classList.toggle('dark', theme === 'dark');
+  get('result').value = valid ? exampleUrl(lat,lon,theme) : '';
+  get('copy').disabled = !valid;
+  get('marker').style.display = valid ? '' : 'none';
+  get('position').textContent = valid ? 'LAT '+lat+'  /  LON '+lon : 'No valid position';
+  if (valid) {
+    const x = 220 + Number(lon), y = 120 - Number(lat);
+    get('point').setAttribute('cx',x);get('point').setAttribute('cy',y);
+    get('cross').setAttribute('d','M40 '+y+'H400 M'+x+' 30V210');
+  }
+}
+for (const id of ['lat','lon','theme']) get(id).addEventListener(id === 'theme' ? 'change' : 'input',refresh);
+get('copy').addEventListener('click', async () => {
+  const value = get('result').value;
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (get('result').value === value) get('status').textContent = 'Copied. The URL contains only a dummy key.';
+  } catch {
+    if (get('result').value !== value) return;
+    get('result').focus();get('result').select();
+    get('status').textContent = 'Copy the selected URL with Ctrl+C or ⌘C.';
+  }
+});
+refresh();
+</script></body></html>
